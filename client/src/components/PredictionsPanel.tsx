@@ -1,14 +1,13 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { motion } from "framer-motion";
 import { CheckCircle2, Lock } from "lucide-react";
-import type { PredictionBucket, PredictionRecord, ScoreboardSnapshot, User } from "../lib/types";
+import type { PredictionBucket, User } from "../lib/types";
+import { useLiveSelector } from "../lib/liveStore";
 import { api, ApiError } from "../lib/api";
 
 interface PredictionsPanelProps {
   matchId: string;
-  scoreboard: ScoreboardSnapshot | null;
   user: User | null;
-  myPredictions: PredictionRecord[];
   onPredictionPlaced: () => void;
   onRequireAuth: () => void;
 }
@@ -19,22 +18,22 @@ const BUCKETS: Array<{ value: PredictionBucket; label: string; hint: string }> =
   { value: "11+", label: "11+", hint: "Big over" },
 ];
 
-export function PredictionsPanel({
+export const PredictionsPanel = memo(function PredictionsPanel({
   matchId,
-  scoreboard,
   user,
-  myPredictions,
   onPredictionPlaced,
   onRequireAuth,
 }: PredictionsPanelProps) {
+  // Subscribe only to prediction-window primitives — never re-renders on normal balls!
+  const openOver = useLiveSelector((s) => s.scoreboard?.openOverForPrediction ?? null);
+  const innings = useLiveSelector((s) => s.scoreboard?.innings ?? 1);
+  const cycle = useLiveSelector((s) => s.scoreboard?.cycle ?? 1);
+  const myPredictions = useLiveSelector((s) => s.myPredictions);
+
   const [bucket, setBucket] = useState<PredictionBucket>("6-10");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-
-  const openOver = scoreboard?.openOverForPrediction ?? null;
-  const innings = scoreboard?.innings ?? 1;
-  const cycle = scoreboard?.cycle ?? 1;
 
   const alreadyPredicted =
     openOver !== null &&
@@ -177,4 +176,6 @@ export function PredictionsPanel({
       )}
     </div>
   );
-}
+});
+
+export default PredictionsPanel;

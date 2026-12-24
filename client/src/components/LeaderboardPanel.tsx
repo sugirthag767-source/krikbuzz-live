@@ -1,13 +1,17 @@
+import { memo } from "react";
 import { motion } from "framer-motion";
-import type { LeaderboardEntry } from "../lib/types";
+import { useLiveSelector } from "../lib/liveStore";
 
 interface LeaderboardPanelProps {
-  entries: LeaderboardEntry[];
-  loading: boolean;
   currentUserId?: number;
 }
 
-export function LeaderboardPanel({ entries, loading, currentUserId }: LeaderboardPanelProps) {
+export const LeaderboardPanel = memo(function LeaderboardPanel({
+  currentUserId,
+}: LeaderboardPanelProps) {
+  const entries = useLiveSelector((s) => s.leaderboard);
+  const loading = useLiveSelector((s) => s.loading);
+
   return (
     <div className="panel-embedded" aria-label="Live prediction leaderboard">
       {loading ? (
@@ -34,7 +38,7 @@ export function LeaderboardPanel({ entries, loading, currentUserId }: Leaderboar
             const isMe = entry.userId === currentUserId;
             return (
               <motion.div
-                layout
+                layout="position"
                 key={entry.userId}
                 className="lb-row"
                 style={{
@@ -62,4 +66,6 @@ export function LeaderboardPanel({ entries, loading, currentUserId }: Leaderboar
       )}
     </div>
   );
-}
+});
+
+export default LeaderboardPanel;

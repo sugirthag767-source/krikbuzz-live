@@ -1,15 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Send } from "lucide-react";
-import type { ChatMessage, User } from "../lib/types";
+import type { User } from "../lib/types";
+import { liveStore, useLiveSelector } from "../lib/liveStore";
 import { api, ApiError } from "../lib/api";
 
 interface ChatPanelProps {
   matchId: string;
-  messages: ChatMessage[];
   user: User | null;
   onRequireAuth: () => void;
-  onMessageSent: (msg: ChatMessage) => void;
 }
 
 function formatTime(raw: string): string {
@@ -23,13 +22,12 @@ function formatTime(raw: string): string {
   }
 }
 
-export function ChatPanel({
+export const ChatPanel = memo(function ChatPanel({
   matchId,
-  messages,
   user,
   onRequireAuth,
-  onMessageSent,
 }: ChatPanelProps) {
+  const messages = useLiveSelector((s) => s.chatMessages);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +54,7 @@ export function ChatPanel({
     try {
       const res = await api.sendChat(matchId, trimmed);
       setText("");
-      onMessageSent(res.message);
+      liveStore.appendChatMessage(res.message);
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 429) {
@@ -139,4 +137,6 @@ export function ChatPanel({
       </form>
     </div>
   );
-}
+});
+
+export default ChatPanel;

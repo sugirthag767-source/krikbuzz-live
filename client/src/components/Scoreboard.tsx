@@ -1,17 +1,34 @@
+import { memo } from "react";
 import { motion } from "framer-motion";
 import { ShieldCheck, Sparkles, Trophy } from "lucide-react";
-import type { InningsSummary, ScoreboardSnapshot, User } from "../lib/types";
+import type { User } from "../lib/types";
+import { useLiveSelector } from "../lib/liveStore";
 import { RollingNumber } from "./RollingNumber";
 
 interface ScoreboardProps {
-  scoreboard: ScoreboardSnapshot;
-  summary: InningsSummary | null;
   user: User | null;
-  onAdminSimulate: (override?: Partial<{ batRuns: number; extraType: "wide" | "noball" | "bye"; isWicket: boolean; isLegal: boolean; extraRuns: number }>) => void;
+  onAdminSimulate: (
+    override?: Partial<{
+      batRuns: number;
+      extraType: "wide" | "noball" | "bye";
+      isWicket: boolean;
+      isLegal: boolean;
+      extraRuns: number;
+    }>
+  ) => void;
   simulating: boolean;
 }
 
-export function Scoreboard({ scoreboard, summary, user, onAdminSimulate, simulating }: ScoreboardProps) {
+export const Scoreboard = memo(function Scoreboard({
+  user,
+  onAdminSimulate,
+  simulating,
+}: ScoreboardProps) {
+  const scoreboard = useLiveSelector((s) => s.scoreboard);
+  const summary = useLiveSelector((s) => s.summary);
+
+  if (!scoreboard) return null;
+
   return (
     <section className="scoreboard-card" aria-label="Live scoreboard">
       <div className="scoreboard-top">
@@ -214,4 +231,4 @@ export function Scoreboard({ scoreboard, summary, user, onAdminSimulate, simulat
       )}
     </section>
   );
-}
+});

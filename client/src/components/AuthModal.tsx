@@ -181,3 +181,5 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
     </AnimatePresence>
   );
 }
+
+export default AuthModal;

@@ -1,4 +1,6 @@
+import { memo } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
+import { useMediaQuery } from "../lib/useMediaQuery";
 
 const STREAKS = [
   { top: "10%", left: "6%", width: 90, dur: "11s", delay: "0s" },
@@ -9,15 +11,14 @@ const STREAKS = [
   { top: "68%", left: "28%", width: 65, dur: "14s", delay: "5s" },
 ];
 
-export function BackgroundEffects() {
+const DesktopParallaxOrbs = memo(function DesktopParallaxOrbs() {
   const { scrollY } = useScroll();
   const horizonY = useTransform(scrollY, [0, 900], [0, -110]);
   const limeY = useTransform(scrollY, [0, 1400], [0, 120]);
   const blueY = useTransform(scrollY, [0, 1400], [0, -90]);
 
   return (
-    <div className="ambient-bg" aria-hidden="true">
-      <div className="dot-matrix" />
+    <>
       <motion.div className="ambient-horizon" style={{ y: horizonY }} />
       <motion.div className="ambient-lime-whisper" style={{ y: limeY }} />
       <motion.div className="ambient-blue-whisper" style={{ y: blueY }} />
@@ -36,6 +37,26 @@ export function BackgroundEffects() {
           />
         ))}
       </div>
+    </>
+  );
+});
+
+export const BackgroundEffects = memo(function BackgroundEffects() {
+  const isSmallScreen = useMediaQuery("(max-width: 780px)");
+  const prefersReduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+
+  return (
+    <div className="ambient-bg" aria-hidden="true">
+      <div className="dot-matrix" />
+      {isSmallScreen || prefersReduced ? (
+        <>
+          <div className="ambient-horizon" />
+          <div className="ambient-lime-whisper" />
+          <div className="ambient-blue-whisper" />
+        </>
+      ) : (
+        <DesktopParallaxOrbs />
+      )}
     </div>
   );
-}
+});

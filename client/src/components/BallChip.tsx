@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { BallEvent } from "../lib/types";
 
 interface BallChipProps {
@@ -5,7 +6,7 @@ interface BallChipProps {
   size?: "sm" | "md";
 }
 
-export function BallChip({ ball, size = "md" }: BallChipProps) {
+export const BallChip = memo(function BallChip({ ball, size = "md" }: BallChipProps) {
   let colorClass = "chip-run";
   if (ball.isWicket) {
     colorClass = "chip-w";
@@ -33,4 +34,4 @@ export function BallChip({ ball, size = "md" }: BallChipProps) {
       {ball.chip}
     </span>
   );
-}
+});

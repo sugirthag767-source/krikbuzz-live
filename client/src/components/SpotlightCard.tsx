@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { memo, useRef, type ReactNode } from "react";
 import { motion, type HTMLMotionProps } from "framer-motion";
 
 interface SpotlightCardProps extends HTMLMotionProps<"div"> {
@@ -6,7 +6,7 @@ interface SpotlightCardProps extends HTMLMotionProps<"div"> {
   spotColor?: string;
 }
 
-export function SpotlightCard({
+export const SpotlightCard = memo(function SpotlightCard({
   children,
   className = "",
   spotColor = "rgba(229, 255, 46, 0.085)",
@@ -16,13 +16,13 @@ export function SpotlightCard({
   const ref = useRef<HTMLDivElement>(null);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    // Only update spotlight coordinates on mouse devices — skip on touch
+    if (e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType !== "mouse") return;
     const el = ref.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    el.style.setProperty("--spot-x", `${x}px`);
-    el.style.setProperty("--spot-y", `${y}px`);
+    el.style.setProperty("--spot-x", `${e.clientX - rect.left}px`);
+    el.style.setProperty("--spot-y", `${e.clientY - rect.top}px`);
   };
 
   return (
@@ -36,4 +36,4 @@ export function SpotlightCard({
       {children}
     </motion.div>
   );
-}
+});

@@ -8,6 +8,18 @@ export default defineConfig({
   build: {
     outDir: path.resolve(__dirname, "../dist/client"),
     emptyOutDir: true,
+    minify: "esbuild",
+    cssMinify: true,
+    sourcemap: false,
+    target: "es2020",
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "react-vendor": ["react", "react-dom"],
+          "motion-vendor": ["framer-motion"],
+        },
+      },
+    },
   },
   server: {
     port: 5173,

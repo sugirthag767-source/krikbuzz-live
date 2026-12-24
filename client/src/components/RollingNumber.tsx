@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 
 interface RollingNumberProps {
@@ -5,7 +6,7 @@ interface RollingNumberProps {
   className?: string;
 }
 
-export function RollingNumber({ value, className }: RollingNumberProps) {
+export const RollingNumber = memo(function RollingNumber({ value, className }: RollingNumberProps) {
   const str = String(value);
   return (
     <span className={`rolling-num ${className ?? ""}`}>
@@ -23,4 +24,4 @@ export function RollingNumber({ value, className }: RollingNumberProps) {
       </AnimatePresence>
     </span>
   );
-}
+});

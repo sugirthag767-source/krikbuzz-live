@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { motion } from "framer-motion";
 import { MessageCircle, Radio, Sparkles, Target, Trophy } from "lucide-react";
 import type { ActiveTab } from "../lib/types";
@@ -15,7 +16,7 @@ const ITEMS: Array<{ id: ActiveTab; label: string; icon: typeof Radio }> = [
   { id: "ask", label: "Ask AI", icon: Sparkles },
 ];
 
-export function BottomNav({ activeTab, onChange }: BottomNavProps) {
+export const BottomNav = memo(function BottomNav({ activeTab, onChange }: BottomNavProps) {
   return (
     <nav className="bottom-nav" aria-label="Primary mobile navigation">
       <div className="bottom-nav-grid" role="tablist">
@@ -46,4 +47,4 @@ export function BottomNav({ activeTab, onChange }: BottomNavProps) {
       </div>
     </nav>
   );
-}
+});

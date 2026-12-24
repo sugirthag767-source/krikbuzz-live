@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { api, ApiError } from "../lib/api";
@@ -14,7 +14,7 @@ const SUGGESTIONS = [
   "Extras?",
 ];
 
-export function AskPanel({ matchId }: AskPanelProps) {
+export const AskPanel = memo(function AskPanel({ matchId }: AskPanelProps) {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<string | null>(null);
   const [lastQ, setLastQ] = useState<string | null>(null);
@@ -118,4 +118,6 @@ export function AskPanel({ matchId }: AskPanelProps) {
       )}
     </div>
   );
-}
+});
+
+export default AskPanel;
