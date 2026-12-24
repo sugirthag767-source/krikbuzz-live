@@ -19,6 +19,7 @@ const DesktopParallaxOrbs = memo(function DesktopParallaxOrbs() {
 
   return (
     <>
+      <div className="dot-matrix" />
       <motion.div className="ambient-horizon" style={{ y: horizonY }} />
       <motion.div className="ambient-lime-whisper" style={{ y: limeY }} />
       <motion.div className="ambient-blue-whisper" style={{ y: blueY }} />
@@ -42,14 +43,19 @@ const DesktopParallaxOrbs = memo(function DesktopParallaxOrbs() {
 });
 
 export const BackgroundEffects = memo(function BackgroundEffects() {
-  const isSmallScreen = useMediaQuery("(max-width: 780px)");
+  const isPhone = useMediaQuery("(max-width: 767px)");
   const prefersReduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+
+  // Phones (< 768px): single ultra-cheap CSS layer — zero parallax, zero extra composited orbs!
+  if (isPhone) {
+    return <div className="ambient-bg ambient-bg-mobile" aria-hidden="true" />;
+  }
 
   return (
     <div className="ambient-bg" aria-hidden="true">
-      <div className="dot-matrix" />
-      {isSmallScreen || prefersReduced ? (
+      {prefersReduced ? (
         <>
+          <div className="dot-matrix" />
           <div className="ambient-horizon" />
           <div className="ambient-lime-whisper" />
           <div className="ambient-blue-whisper" />

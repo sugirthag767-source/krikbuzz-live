@@ -2,6 +2,7 @@ import { memo, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { LogOut, User as UserIcon } from "lucide-react";
 import type { User } from "../lib/types";
+import { useMediaQuery } from "../lib/useMediaQuery";
 
 interface FloatingNavProps {
   user: User | null;
@@ -17,9 +18,11 @@ export const FloatingNav = memo(function FloatingNav({
   onLogout,
 }: FloatingNavProps) {
   const navRef = useRef<HTMLElement>(null);
+  const isPhone = useMediaQuery("(max-width: 767px)");
 
-  // Toggle scrolled class directly on DOM — zero React re-renders on scroll!
+  // Desktop only: toggle scrolled class directly on DOM (skip scroll listener on phones!)
   useEffect(() => {
+    if (isPhone) return;
     let ticking = false;
     const apply = () => {
       ticking = false;
@@ -36,7 +39,7 @@ export const FloatingNav = memo(function FloatingNav({
     apply();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [isPhone]);
 
   return (
     <header className="floating-nav-wrap">

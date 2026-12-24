@@ -2,6 +2,7 @@ import { memo } from "react";
 import { motion } from "framer-motion";
 import { ArrowDownRight, Radio, Sparkles, Target, TrendingUp } from "lucide-react";
 import { useLiveSelector } from "../lib/liveStore";
+import { useMediaQuery } from "../lib/useMediaQuery";
 import { RollingNumber } from "./RollingNumber";
 import { BallChip } from "./BallChip";
 
@@ -245,6 +246,59 @@ const MarqueeDeck = memo(function MarqueeDeck() {
 });
 
 export const Hero = memo(function Hero({ onJumpToArena, onJumpToPredict }: HeroProps) {
+  const isPhone = useMediaQuery("(max-width: 767px)");
+
+  // Phones (< 768px): plain CSS fade-in + swipeable single card strip (no marquee loop or duplicate live DOM!)
+  if (isPhone) {
+    return (
+      <section id="top" className="hero-editorial" aria-label="Hero showcase">
+        <div className="container">
+          <div className="css-fade-in is-visible" style={{ display: "flex", justifyContent: "center" }}>
+            <span className="hero-badge">
+              <span className="hero-badge-avatar" aria-hidden="true">K</span>
+              Krikbuzz Live presents
+              <span className="live-dot live-dot-lime" style={{ marginLeft: 4 }} aria-hidden="true" />
+            </span>
+          </div>
+
+          <span className="hero-eyebrow-serif css-fade-in is-visible">not just a</span>
+
+          <h1 className="hero-headline-lime css-fade-in is-visible" aria-label="Live Cricket Arena">
+            Live Cricket Arena
+          </h1>
+        </div>
+
+        <div className="marquee-wrap" aria-label="Live match highlight cards">
+          <div className="marquee-track">
+            <MarqueeDeck />
+          </div>
+        </div>
+
+        <div className="container">
+          <p className="hero-sub">
+            The ultimate real-time cricket match centre — sub-second WebSockets, live commentary,
+            over-by-over predictions, and live fan chat.
+          </p>
+
+          <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn btn-lime"
+              onClick={onJumpToArena}
+              style={{ padding: "14px 32px", fontSize: "0.96rem" }}
+            >
+              Enter Live Arena
+              <ArrowDownRight size={17} aria-hidden="true" />
+            </button>
+            <button type="button" className="btn btn-glass" onClick={onJumpToPredict}>
+              Predict Next Over
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section id="top" className="hero-editorial" aria-label="Hero showcase">
       <div className="container">

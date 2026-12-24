@@ -1412,163 +1412,175 @@ select {
   }
 }
 
-/* Below-the-fold lazy rendering for smoother scroll on mid-range phones */
-.flow-section,
-.below-fold-card {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 520px;
+/* Plain CSS fade-in (used on phones < 768px instead of JS scroll animations) */
+@keyframes cssFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-@media (max-width: 780px) {
+.css-fade-in {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.32s ease-out, transform 0.32s ease-out;
+}
+
+.css-fade-in.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.hero-editorial .css-fade-in {
+  opacity: 1;
+  transform: none;
+  animation: cssFadeIn 0.36s ease-out both;
+}
+
+/* Opacity-only live pulse for low-power mobile screens */
+@keyframes pulseOpacity {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Single ultra-light background layer on phones (< 768px) */
+.ambient-bg-mobile {
+  background:
+    radial-gradient(ellipse 110% 42% at 50% 0%, rgba(30, 58, 95, 0.34), transparent 70%),
+    radial-gradient(circle at 95% 48%, rgba(229, 255, 46, 0.055), transparent 45%),
+    radial-gradient(circle at 0% 82%, rgba(37, 99, 235, 0.08), transparent 48%),
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    var(--bg);
+  background-size: auto, auto, auto, 24px 24px, auto;
+}
+
+/* Below-the-fold lazy rendering for desktop/tablet only (avoid Android scrollbar jumps) */
+@media (min-width: 768px) {
+  .flow-section,
+  .below-fold-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 520px;
+  }
+}
+
+@media (max-width: 767px) {
   .nav-links {
     display: none;
   }
 
-  /* Keep the exact same dark pill look, with lighter GPU blur & shadow */
+  /* Zero backdrop-filter on fixed bars: biggest win for 60fps scrolling on mid-range Android! */
   .floating-nav {
     padding: 0 8px 0 18px;
     height: 52px;
-    background: rgba(10, 11, 14, 0.88);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    background: rgba(9, 10, 13, 0.96);
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    transition: none;
   }
 
-  .floating-nav.scrolled {
-    background: rgba(6, 7, 9, 0.94);
-  }
-
-  /* Remove full-screen GPU filter:blur() on mobile; radial gradients already fade smoothly */
-  .ambient-horizon,
-  .ambient-lime-whisper,
-  .ambient-blue-whisper {
-    filter: none;
-    transform: translateX(-50%);
-  }
-
-  .ambient-lime-whisper,
-  .ambient-blue-whisper {
-    transform: none;
-  }
-
-  /* Skip full-screen mask compositing on fixed dot grid for mobile */
-  .dot-matrix {
-    mask-image: none;
-    -webkit-mask-image: none;
-    opacity: 0.42;
-  }
-
-  /* Simplify looping background star streaks on small screens */
-  .star-field {
-    display: none;
-  }
-
-  /* Replace mask-image on scrolling marquee with cheap edge-fade overlays */
+  /* Turn off auto-scrolling marquee loop; use smooth native horizontal swipe instead */
   .marquee-wrap {
     mask-image: none;
     -webkit-mask-image: none;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    padding: 8px 14px;
+    scrollbar-width: none;
   }
 
-  .marquee-wrap::before,
-  .marquee-wrap::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 34px;
-    z-index: 3;
-    pointer-events: none;
-  }
-
-  .marquee-wrap::before {
-    left: 0;
-    background: linear-gradient(90deg, var(--bg), transparent);
-  }
-
-  .marquee-wrap::after {
-    right: 0;
-    background: linear-gradient(270deg, var(--bg), transparent);
+  .marquee-wrap::-webkit-scrollbar {
+    display: none;
   }
 
   .marquee-track {
-    animation-duration: 38s;
+    animation: none !important;
+    will-change: auto;
+    gap: 14px;
   }
 
-  /* Lighter glow shadows on small screens (same colours, crisp edges, far less GPU fill-rate) */
-  .hero-headline-lime {
-    text-shadow: 0 0 22px rgba(229, 255, 46, 0.14);
-  }
-
-  .hero-badge,
-  .flow-node {
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-  }
-
-  .btn-lime,
-  .btn-lime:hover:not(:disabled) {
-    box-shadow: 0 0 0 1px rgba(229, 255, 46, 0.45), 0 4px 14px rgba(229, 255, 46, 0.18);
-  }
-
-  .spotlight-card {
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  }
-
-  /* Skip mouse-tracking spotlight overlay on touch phones */
-  .spotlight-card::before {
+  .marquee-dup {
     display: none;
   }
 
   .reel-card {
     width: 265px;
     height: 170px;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+    scroll-snap-align: start;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    transition: none;
+  }
+
+  /* Lighter shadows & zero heavy blur on small screens (same colours & dark theme) */
+  .hero-headline-lime {
+    text-shadow: none;
+  }
+
+  .hero-badge,
+  .flow-node {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+    transition: none;
+  }
+
+  .btn-lime,
+  .btn-lime:hover:not(:disabled) {
+    box-shadow: 0 0 0 1px rgba(229, 255, 46, 0.45), 0 3px 12px rgba(229, 255, 46, 0.16);
+  }
+
+  .spotlight-card {
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .spotlight-card::before {
+    display: none;
   }
 
   .flow-cta-box {
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.46);
   }
 
   .floating-badge-tile,
   .tile-blue,
   .tile-purple,
   .tile-red {
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
   }
 
   .bento-new-pill {
-    box-shadow: 0 4px 12px rgba(124, 58, 237, 0.4);
+    box-shadow: 0 3px 10px rgba(124, 58, 237, 0.35);
   }
 
-  .chip-4 {
-    box-shadow: 0 0 8px rgba(59, 130, 246, 0.28);
-  }
-
-  .chip-6 {
-    box-shadow: 0 0 10px rgba(168, 85, 247, 0.3);
-  }
-
-  .chip-w {
-    box-shadow: 0 0 10px rgba(244, 63, 94, 0.32);
-  }
-
+  .chip-4,
+  .chip-6,
+  .chip-w,
   .bucket-btn.selected {
-    box-shadow: 0 0 10px rgba(229, 255, 46, 0.16);
+    box-shadow: none;
   }
 
   .reconnect-banner {
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    background: rgba(34, 26, 8, 0.92);
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgba(34, 26, 8, 0.96);
   }
 
   .modal-backdrop {
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-    background: rgba(3, 3, 6, 0.88);
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgba(3, 3, 6, 0.92);
   }
 
   .modal-card {
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.7);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
   }
 
   .hero-editorial {
@@ -1590,12 +1602,13 @@ select {
     padding: 18px;
   }
 
+  /* Zero backdrop-filter on fixed bottom bar too! */
   .bottom-nav {
     display: block;
-    background: rgba(10, 11, 14, 0.92);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    background: rgba(9, 10, 13, 0.97);
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
   }
 
   .bottom-nav-btn,
@@ -1605,12 +1618,16 @@ select {
   }
 
   .live-dot {
-    box-shadow: 0 0 6px var(--red);
-    animation-duration: 2s;
+    box-shadow: 0 0 5px var(--red);
+    animation: pulseOpacity 2s ease-in-out infinite;
   }
 
   .live-dot-lime {
-    box-shadow: 0 0 7px var(--lime);
+    box-shadow: 0 0 6px var(--lime);
+  }
+
+  .feed-list {
+    -webkit-overflow-scrolling: touch;
   }
 
   .bento-section {

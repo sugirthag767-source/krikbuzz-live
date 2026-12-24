@@ -104,7 +104,78 @@ const CENTER_NODES = [
 
 export const FlowDiagram = memo(function FlowDiagram({ onPredictClick }: FlowDiagramProps) {
   const sectionRef = useRef<HTMLElement>(null);
-  const isSmallScreen = useMediaQuery("(max-width: 780px)");
+  const isPhone = useMediaQuery("(max-width: 767px)");
+
+  // Phones (< 768px): plain HTML + CSS fade-in (no scroll-linked SVG or Framer Motion observers!)
+  if (isPhone) {
+    return (
+      <section
+        id="how-it-works"
+        ref={sectionRef}
+        className="flow-section"
+        aria-label="How Krikbuzz Live works"
+      >
+        <div className="container">
+          <h2 className="flow-watermark">HOW IT WORKS?</h2>
+
+          <div className="flow-diagram-shell">
+            <div className="flow-side">
+              <span className="flow-side-label">Watch the</span>
+              <span className="flow-side-serif">Match</span>
+            </div>
+
+            <div className="flow-center-stack">
+              {CENTER_NODES.map((node) => (
+                <div key={node.title} className="flow-node">
+                  <strong>{node.title}</strong>
+                  {node.sub === "live-count" ? <LiveBallCount /> : <span>{node.sub}</span>}
+                </div>
+              ))}
+            </div>
+
+            <div className="flow-side">
+              <span className="flow-side-label lime-text">Top the</span>
+              <span className="flow-side-serif lime-text">Board</span>
+            </div>
+          </div>
+
+          <div className="flow-cta-box">
+            <h3
+              style={{
+                fontFamily: "var(--font-display)",
+                fontSize: "clamp(1.35rem, 2.8vw, 1.85rem)",
+                fontWeight: 700,
+                letterSpacing: "-0.03em",
+                margin: "0 0 18px",
+              }}
+            >
+              we stream every ball live
+            </h3>
+            <button
+              type="button"
+              className="btn btn-lime btn-lime-rect"
+              style={{ width: "100%", maxWidth: 380 }}
+              onClick={onPredictClick}
+            >
+              Predict Next Over
+            </button>
+            <p
+              style={{
+                margin: "16px auto 0",
+                fontSize: "0.84rem",
+                color: "var(--text-muted)",
+                maxWidth: 420,
+                lineHeight: 1.5,
+              }}
+            >
+              Not just a scoreboard — catch every boundary, wicket, live breakdown, and climb the
+              leaderboard in real time.
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -125,7 +196,7 @@ export const FlowDiagram = memo(function FlowDiagram({ onPredictClick }: FlowDia
         </motion.h2>
 
         <div className="flow-diagram-shell">
-          {!isSmallScreen && <DesktopFlowSvg targetRef={sectionRef} />}
+          <DesktopFlowSvg targetRef={sectionRef} />
 
           {/* Left Node */}
           <motion.div

@@ -67,10 +67,10 @@ const PredictOverCta = memo(function PredictOverCta({ onClick }: { onClick: () =
   );
 });
 
-// Floating 4 / 6 / W decorative tiles — static on small screens to save GPU
+// Floating 4 / 6 / W decorative tiles — static on screens under 768px to save GPU
 const FloatingBallTiles = memo(function FloatingBallTiles() {
-  const isSmallScreen = useMediaQuery("(max-width: 780px)");
-  if (isSmallScreen) {
+  const isPhone = useMediaQuery("(max-width: 767px)");
+  if (isPhone) {
     return (
       <div className="bento-floating-tiles" aria-hidden="true">
         <div className="floating-badge-tile tile-blue" style={{ transform: "rotate(-7deg)" }}>4</div>
@@ -139,7 +139,7 @@ const ArenaSection = memo(function ArenaSection({
   const loading = useLiveSelector((s) => s.loading);
   const loadError = useLiveSelector((s) => s.loadError);
   const hasScoreboard = useLiveSelector((s) => s.scoreboard !== null);
-  const isSmallScreen = useMediaQuery("(max-width: 780px)");
+  const isSmallScreen = useMediaQuery("(max-width: 767px)");
 
   if (loadError) {
     return (
@@ -369,6 +369,34 @@ const ArenaSection = memo(function ArenaSection({
   );
 });
 
+const ArenaHeading = memo(function ArenaHeading() {
+  const isPhone = useMediaQuery("(max-width: 767px)");
+  if (isPhone) {
+    return (
+      <h2 className="bento-heading">
+        Everything in this{" "}
+        <span className="serif-italic lime-text" style={{ fontSize: "1.1em" }}>
+          Match Centre
+        </span>
+      </h2>
+    );
+  }
+  return (
+    <motion.h2
+      className="bento-heading"
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.3 }}
+      transition={{ duration: 0.5 }}
+    >
+      Everything in this{" "}
+      <span className="serif-italic lime-text" style={{ fontSize: "1.1em" }}>
+        Match Centre
+      </span>
+    </motion.h2>
+  );
+});
+
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
@@ -386,10 +414,10 @@ export default function App() {
   const lastSeqRef = useRef<number>(0);
   const seenSeqsRef = useRef<Set<number>>(new Set());
 
-  // Use Lenis ONLY on fine-pointer desktop screens (native compositor scroll is much smoother on phones!)
+  // Use Lenis ONLY on fine-pointer laptop/desktop screens >= 768px
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
-    const isDesktopFine = window.matchMedia("(pointer: fine) and (min-width: 781px)").matches;
+    const isDesktopFine = window.matchMedia("(pointer: fine) and (min-width: 768px)").matches;
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!isDesktopFine || prefersReduced) return;
 
@@ -687,18 +715,7 @@ export default function App() {
 
           <section id="arena" className="bento-section" aria-label="Match centre bento grid">
             <div className="container">
-              <motion.h2
-                className="bento-heading"
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.3 }}
-                transition={{ duration: 0.5 }}
-              >
-                Everything in this{" "}
-                <span className="serif-italic lime-text" style={{ fontSize: "1.1em" }}>
-                  Match Centre
-                </span>
-              </motion.h2>
+              <ArenaHeading />
 
               <ArenaSection
                 user={user}

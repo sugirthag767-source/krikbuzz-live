@@ -14,7 +14,7 @@ export const ConfettiBurst = memo(function ConfettiBurst({
   triggerKey,
   variant,
 }: ConfettiBurstProps) {
-  const isSmallScreen = useMediaQuery("(max-width: 780px)");
+  const isSmallScreen = useMediaQuery("(max-width: 767px)");
 
   const particles = useMemo(() => {
     if (!variant || triggerKey === 0) return [];
