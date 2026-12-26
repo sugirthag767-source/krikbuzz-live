@@ -10,7 +10,7 @@ function openClient(index) {
     const timeout = setTimeout(() => {
       ws.terminate();
       reject(new Error(`Client ${index} timed out connecting`));
-    }, 8000);
+    }, 10000);
     ws.once("open", () => {
       clearTimeout(timeout);
       resolve(ws);
@@ -22,16 +22,60 @@ function openClient(index) {
   });
 }
 
+/**
+ * Measures clock offset (localNow - serverNow) using ping/pong (3 samples, pick lowest RTT)
+ * so remote server tests are not distorted by local PC clock drift.
+ */
+async function measureClockOffset(ws) {
+  let best = { rtt: Infinity, offsetMs: 0 };
+
+  for (let i = 0; i < 3; i++) {
+    const sample = await new Promise((resolve) => {
+      const t0 = Date.now();
+      const timeout = setTimeout(() => resolve(null), 3000);
+      const onMsg = (raw) => {
+        try {
+          const msg = JSON.parse(raw.toString());
+          if (msg.type === "pong" && typeof msg.ts === "number") {
+            clearTimeout(timeout);
+            ws.off("message", onMsg);
+            const t1 = Date.now();
+            const rtt = t1 - t0;
+            const estimatedServerNow = msg.ts + rtt / 2;
+            resolve({ rtt, offsetMs: Math.round(t1 - estimatedServerNow) });
+          }
+        } catch {
+          // ignore
+        }
+      };
+      ws.on("message", onMsg);
+      ws.send(JSON.stringify({ type: "ping" }));
+    });
+    if (sample && sample.rtt < best.rtt) {
+      best = sample;
+    }
+  }
+
+  return best.rtt === Infinity ? { rtt: 0, offsetMs: 0 } : best;
+}
+
 async function run() {
   console.log(`Opening ${CLIENT_COUNT} WebSocket clients to ${WS_URL} for ${DURATION_MS / 1000}s...`);
   const clients = await Promise.all(
     Array.from({ length: CLIENT_COUNT }, (_, i) => openClient(i))
   );
-  console.log(`Connected ${clients.length}/${CLIENT_COUNT} clients. Listening...`);
+  console.log(`Connected ${clients.length}/${CLIENT_COUNT} clients.`);
 
-  /** @type {Map<number, { firstAt: number, delays: number[], count: number }>} */
+  const clock = await measureClockOffset(clients[0]);
+  console.log(
+    `Clock sync via ping/pong: RTT=${clock.rtt}ms, local-vs-server offset=${clock.offsetMs}ms`
+  );
+  console.log("Listening...\n");
+
+  /** @type {Map<number, { firstAt: number, delays: number[], spreads: number[], count: number }>} */
   const balls = new Map();
   let globalMaxDelay = 0;
+  let globalMaxSpread = 0;
   let totalDeliveries = 0;
   let errors = 0;
 
@@ -51,19 +95,22 @@ async function run() {
 
       let entry = balls.get(msg.seq);
       if (!entry) {
-        entry = { firstAt: receivedAt, delays: [], count: 0 };
+        entry = { firstAt: receivedAt, delays: [], spreads: [], count: 0 };
         balls.set(msg.seq, entry);
       }
 
-      // Use server-stamped emittedAt if available; fallback to spread from first client receipt
-      const originTs = typeof msg.emittedAt === "number" ? msg.emittedAt : entry.firstAt;
-      const delay = Math.max(0, receivedAt - originTs);
+      const spread = Math.max(0, receivedAt - entry.firstAt);
+      const delay =
+        typeof msg.emittedAt === "number"
+          ? Math.max(0, receivedAt - clock.offsetMs - msg.emittedAt)
+          : spread;
+
       entry.delays.push(delay);
+      entry.spreads.push(spread);
       entry.count += 1;
       totalDeliveries += 1;
-      if (delay > globalMaxDelay) {
-        globalMaxDelay = delay;
-      }
+      if (delay > globalMaxDelay) globalMaxDelay = delay;
+      if (spread > globalMaxSpread) globalMaxSpread = spread;
     });
   });
 
@@ -73,7 +120,7 @@ async function run() {
     ws.close();
   }
 
-  console.log("\n--- Per-Ball Delivery Delay Report ---");
+  console.log("--- Per-Ball Delivery Delay Report (clock-adjusted) ---");
   const sortedSeqs = Array.from(balls.keys()).sort((a, b) => a - b);
   let missedDeliveries = 0;
   for (const seq of sortedSeqs) {
@@ -81,9 +128,10 @@ async function run() {
     const min = Math.min(...entry.delays);
     const max = Math.max(...entry.delays);
     const avg = entry.delays.reduce((s, v) => s + v, 0) / entry.delays.length;
+    const spread = Math.max(...entry.spreads);
     if (entry.count < CLIENT_COUNT) missedDeliveries += CLIENT_COUNT - entry.count;
     console.log(
-      `seq=${seq}  clients=${entry.count}/${CLIENT_COUNT}  min=${min}ms  avg=${avg.toFixed(1)}ms  max=${max}ms`
+      `seq=${seq}  clients=${entry.count}/${CLIENT_COUNT}  min=${min}ms  avg=${avg.toFixed(1)}ms  max=${max}ms  spread=${spread}ms`
     );
   }
 
@@ -92,7 +140,8 @@ async function run() {
   console.log(`Total client deliveries: ${totalDeliveries}`);
   console.log(`Missing deliveries: ${missedDeliveries}`);
   console.log(`Socket errors: ${errors}`);
-  console.log(`MAX delay across all clients & balls: ${globalMaxDelay}ms`);
+  console.log(`MAX clock-adjusted delay across all clients & balls: ${globalMaxDelay}ms`);
+  console.log(`MAX fan-out spread (first client -> last client): ${globalMaxSpread}ms`);
 
   if (sortedSeqs.length === 0 || globalMaxDelay >= 1000 || errors > 0) {
     console.error("LOAD TEST FAILED");

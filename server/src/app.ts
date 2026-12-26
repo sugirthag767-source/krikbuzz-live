@@ -49,75 +49,85 @@ export function processSimulatedBallEffects(
   const hub = deps.getHub?.() ?? null;
   const matchId = result.event.matchId;
 
-  // 1. Send ball IMMEDIATELY — never wait for AI commentary!
+  // 1. Send ball IMMEDIATELY (pre-serialized once, single loop, zero DB work inside broadcast).
   if (hub) {
     hub.broadcastBall(matchId, result.event);
   }
 
-  // 2. Score completed over predictions & push updated leaderboard
-  if (result.overEnded) {
-    const scored = scoreOverPredictions(
-      db,
-      matchId,
-      result.overEnded.cycle,
-      result.overEnded.innings,
-      result.overEnded.overNum,
-      result.overEnded.overRuns
-    );
-    if (hub) {
-      hub.broadcastEvent(matchId, {
-        type: "leaderboard",
+  // 2. Defer scoring, commentary cache/generation, and innings summaries to the next tick
+  // so TCP writes for all live WebSocket clients flush immediately without being blocked.
+  const runAfterBroadcast = () => {
+    if (result.overEnded) {
+      const scored = scoreOverPredictions(
+        db,
         matchId,
-        leaderboard: getLeaderboard(db, matchId),
-        lastScoredOver: {
-          cycle: result.overEnded.cycle,
-          innings: result.overEnded.innings,
-          over: result.overEnded.overNum,
-          runs: scored.overRuns,
-          bucket: scored.actualBucket,
-          scoredCount: scored.scoredCount,
-        },
-      });
-    }
-  }
-
-  // 3. Fire-and-forget per-ball AI commentary sent as a separate WS message
-  void generateBallCommentary(db, result.event, config, deps.fetchFn)
-    .then(({ commentary, source }) => {
+        result.overEnded.cycle,
+        result.overEnded.innings,
+        result.overEnded.overNum,
+        result.overEnded.overRuns
+      );
       if (hub) {
         hub.broadcastEvent(matchId, {
-          type: "commentary",
+          type: "leaderboard",
           matchId,
-          seq: result.event.seq,
-          commentary,
-          source,
+          leaderboard: getLeaderboard(db, matchId),
+          lastScoredOver: {
+            cycle: result.overEnded.cycle,
+            innings: result.overEnded.innings,
+            over: result.overEnded.overNum,
+            runs: scored.overRuns,
+            bucket: scored.actualBucket,
+            scoredCount: scored.scoredCount,
+          },
         });
       }
-    })
-    .catch(() => {
-      // Never crash the server on commentary generation failure
-    });
+    }
 
-  // 4. Optional innings summary with 3 highlights when an innings ends
-  if (result.inningsEnded) {
-    const ended = result.inningsEnded;
-    void generateInningsSummary(db, matchId, ended.cycle, ended.innings, config, deps.fetchFn)
-      .then((highlights) => {
+    // Fire-and-forget per-ball AI commentary sent as a separate WS message
+    void generateBallCommentary(db, result.event, config, deps.fetchFn)
+      .then(({ commentary, source }) => {
         if (hub) {
           hub.broadcastEvent(matchId, {
-            type: "innings_summary",
+            type: "commentary",
             matchId,
-            cycle: ended.cycle,
-            innings: ended.innings,
-            highlights,
-            nextInnings: ended.nextInnings,
-            nextCycle: ended.nextCycle,
+            seq: result.event.seq,
+            commentary,
+            source,
           });
         }
       })
       .catch(() => {
-        // Ignore optional summary failures
+        // Never crash the server on commentary generation failure
       });
+
+    // Optional innings summary with 3 highlights when an innings ends
+    if (result.inningsEnded) {
+      const ended = result.inningsEnded;
+      void generateInningsSummary(db, matchId, ended.cycle, ended.innings, config, deps.fetchFn)
+        .then((highlights) => {
+          if (hub) {
+            hub.broadcastEvent(matchId, {
+              type: "innings_summary",
+              matchId,
+              cycle: ended.cycle,
+              innings: ended.innings,
+              highlights,
+              nextInnings: ended.nextInnings,
+              nextCycle: ended.nextCycle,
+            });
+          }
+        })
+        .catch(() => {
+          // Ignore optional summary failures
+        });
+    }
+  };
+
+  // In HTTP/test paths without a WS hub, score immediately so assertions see updated DB state synchronously.
+  if (hub) {
+    setImmediate(runAfterBroadcast);
+  } else {
+    runAfterBroadcast();
   }
 }
 
