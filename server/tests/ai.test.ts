@@ -102,4 +102,28 @@ describe("Phase 6: AI commentary, Ask the match & innings summary", () => {
     expect(highlights).toHaveLength(3);
     expect(highlights[0]).toContain("4/1");
   });
+
+  it("rejects hallucinated numbers from LLM in Ask the match and falls back to exact SQL facts", async () => {
+    const aiConfig = loadConfig({ ...config, geminiApiKey: "fake-key" });
+    simulateNextBall(db, "demo", { isLegal: true, batRuns: 4, extraRuns: 0, extraType: null, isWicket: false });
+    simulateNextBall(db, "demo", { isLegal: true, batRuns: 6, extraRuns: 0, extraType: null, isWicket: false });
+
+    const hallucinatingFetch = (async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: "India have scored 999 runs so far." }] } }],
+        }),
+        { status: 200 }
+      )) as typeof fetch;
+
+    const app = createApp({ db, config: aiConfig, fetchFn: hallucinatingFetch });
+    const res = await request(app)
+      .post("/api/matches/demo/ask")
+      .send({ question: "What is the score?" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.source).toBe("template");
+    expect(res.body.answer).toContain("10/0");
+    expect(res.body.answer).not.toContain("999");
+  });
 });

@@ -1,4 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import request from "supertest";
 import WebSocket from "ws";
 import { startServer, type RunningServer } from "../src/index.js";
@@ -119,5 +122,39 @@ describe("Phase 8: Exact API Contract Tests", () => {
       .send({ question: "What is the current run rate?" });
     expect(ask.status).toBe(200);
     expect(typeof ask.body.answer).toBe("string");
+  });
+
+  it("recreates demo match and admin user automatically on a fresh DATABASE_PATH start", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "krikbuzz-fresh-"));
+    const dbPath = path.join(tmpDir, "fresh.db");
+    try {
+      const config = loadConfig({
+        port: 0,
+        databasePath: dbPath,
+        jwtSecret: "fresh-secret",
+        adminEmail: "freshadmin@krikbuzz.live",
+        adminPassword: "FreshPassword!1",
+        enableSimulator: false,
+      });
+      srv = await startServer(config);
+      const base = `http://127.0.0.1:${srv.port}`;
+
+      const matches = await request(base).get("/api/matches");
+      expect(matches.status).toBe(200);
+      expect(matches.body.matches.some((m: { id: string }) => m.id === "demo" && m.status === "live")).toBe(true);
+
+      const login = await request(base).post("/api/auth/login").send({
+        email: "freshadmin@krikbuzz.live",
+        password: "FreshPassword!1",
+      });
+      expect(login.status).toBe(200);
+      expect(login.body.user.role).toBe("admin");
+    } finally {
+      if (srv) {
+        await srv.close();
+        srv = null;
+      }
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

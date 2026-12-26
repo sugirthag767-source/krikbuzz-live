@@ -104,4 +104,24 @@ describe("Phase 2: Scoreboard maths & persistent simulator", () => {
     expect(m.current_innings).toBe(1);
     db.close();
   });
+
+  it("increments wickets count immediately when a wicket falls (including on final ball of innings)", () => {
+    const db = openDatabase(":memory:");
+    seedDemoMatch(db);
+
+    const w1 = simulateNextBall(db, "demo", { isLegal: true, batRuns: 0, extraRuns: 0, extraType: null, isWicket: true, wicketType: "bowled" });
+    expect(w1.event.isWicket).toBe(true);
+    expect(w1.event.scoreboard?.wickets).toBe(1);
+
+    // Bowl 28 dot balls (total 29 legal balls)
+    for (let i = 0; i < 28; i++) {
+      simulateNextBall(db, "demo", { isLegal: true, batRuns: 0, extraRuns: 0, extraType: null, isWicket: false });
+    }
+    // 30th legal ball is also a wicket -> must immediately show 2 wickets on its snapshot before innings 2 starts
+    const w2 = simulateNextBall(db, "demo", { isLegal: true, batRuns: 0, extraRuns: 0, extraType: null, isWicket: true, wicketType: "caught" });
+    expect(w2.event.scoreboard?.wickets).toBe(2);
+    expect(w2.event.scoreboard?.overs).toBe("5.0");
+    expect(w2.inningsEnded?.nextInnings).toBe(2);
+    db.close();
+  });
 });

@@ -25,6 +25,7 @@ export interface BallRecord {
 export interface BallEvent {
   type: "ball";
   seq: number;
+  emittedAt?: number;
   matchId: string;
   cycle: number;
   innings: number;

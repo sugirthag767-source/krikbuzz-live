@@ -458,6 +458,69 @@ function answerFromFactsTemplate(question: string, facts: MatchFacts): string {
   }
 }
 
+function collectAllowedNumbers(facts: MatchFacts): Set<string> {
+  const allowed = new Set<string>(["0", "1", "2", "3", "4", "6", "10", "0.0", "0.00"]);
+  const addNum = (n: number | null | undefined) => {
+    if (typeof n !== "number" || !Number.isFinite(n)) return;
+    allowed.add(String(n));
+    allowed.add(n.toFixed(1));
+    allowed.add(n.toFixed(2));
+    allowed.add(String(Math.floor(n)));
+    allowed.add(String(Math.round(n)));
+  };
+
+  addNum(facts.innings);
+  addNum(facts.cycle);
+  addNum(facts.runs);
+  addNum(facts.wickets);
+  allowed.add(facts.overs);
+  addNum(facts.legalBalls);
+  addNum(facts.runRate);
+  addNum(facts.extrasTotal);
+  addNum(facts.wides);
+  addNum(facts.noBalls);
+  addNum(facts.byes);
+  addNum(facts.fours);
+  addNum(facts.sixes);
+  addNum(facts.totalBallsRecorded);
+  if (facts.target !== null) {
+    addNum(facts.target);
+    addNum(Math.max(0, facts.target - facts.runs));
+  }
+  for (const b of facts.topBatters) {
+    addNum(b.runs);
+    addNum(b.balls);
+  }
+  for (const bw of facts.topBowlers) {
+    addNum(bw.wickets);
+    addNum(bw.runs);
+    addNum(bw.balls);
+    allowed.add(formatOvers(bw.balls));
+  }
+  if (facts.lastBall) {
+    allowed.add(facts.lastBall.overLabel);
+    addNum(facts.lastBall.totalRuns);
+  }
+  return allowed;
+}
+
+export function hasUnverifiedNumbers(answer: string, facts: MatchFacts): boolean {
+  const allowed = collectAllowedNumbers(facts);
+  const matches = answer.match(/\d+(?:\.\d+)?/g);
+  if (!matches) return false;
+  return matches.some((token) => {
+    if (allowed.has(token)) return false;
+    // Allow matching numeric values like "9.6" vs "9.60"
+    const num = Number(token);
+    if (Number.isFinite(num)) {
+      if (allowed.has(String(num)) || allowed.has(num.toFixed(2)) || allowed.has(num.toFixed(1))) {
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
 export async function answerMatchQuestion(
   db: DbInstance,
   matchId: string,
@@ -492,7 +555,10 @@ export async function answerMatchQuestion(
 
     const llmAnswer = await callGemini(prompt, config, 120, 4500, fetchFn);
     if (llmAnswer) {
-      return { answer: llmAnswer, source: "llm" };
+      // Programmatic anti-hallucination guard: discard any LLM reply containing unverified numbers
+      if (!hasUnverifiedNumbers(llmAnswer, facts)) {
+        return { answer: llmAnswer, source: "llm" };
+      }
     }
   }
 

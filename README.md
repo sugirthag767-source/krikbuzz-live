@@ -26,6 +26,32 @@ A real-time cricket match centre built with **Node.js + TypeScript**, **Express*
    npm run build
    npm start
    ```
+6. **Run the 50-client × 60-second WebSocket load test** (while the server is running on `:3001`)
+   ```bash
+   npm run loadtest
+   ```
+
+## Architecture Answers
+
+### 1. How does a reconnecting fan get missed balls?
+Every delivery is persisted in SQLite with a strictly increasing global `seq` (`INTEGER PRIMARY KEY AUTOINCREMENT`) that never resets across restarts. When a client reconnects to `/ws?matchId=<id>&since=<lastSeq>`, the server uses a **buffer-then-catchup** protocol:
+1. It immediately marks the client as `replaying = true` so any live ball broadcast during catch-up is queued in `entry.buffer`.
+2. It queries SQLite for every row with `match_id = ? AND seq > sinceSeq ORDER BY seq ASC` and sends them in order while recording each `seq` in `entry.sentSeqs`.
+3. It sorts and flushes `entry.buffer`, skipping any `seq` already sent, then switches `replaying = false` for direct sub-millisecond fan-out.
+
+### 2. How is the AI stopped from inventing stats?
+- **SQL-first facts**: `POST /api/matches/:id/ask` computes all match metrics (runs, wickets, overs, run rate, extras, top batters, top bowlers, target, last ball) using deterministic SQL queries in `gatherMatchFacts()`.
+- **Strict grounding & refusal**: The prompt instructs Gemini to use *only* the supplied JSON facts and reply with an exact refusal sentence if the question cannot be answered. Obvious out-of-scope topics (weather, toss, tickets, external players/history) are refused upfront.
+- **Programmatic number guardrail**: Before returning any Gemini answer, `hasUnverifiedNumbers()` extracts every numeric token in the reply and verifies it against the allowed set derived from the SQL facts JSON. If an unverified/invented number appears, the reply is discarded and replaced with the exact SQL-grounded template sentence.
+- **Non-blocking commentary**: Per-ball commentary runs asynchronously *after* `broadcastBall()` completes, is cached in `commentary_cache`, and falls back to natural Cricbuzz-style templates on API failure or missing key.
+
+### 3. What breaks first at 100,000 fans and how to fix it?
+1. **Single-process Node.js event loop & OS socket/memory limits** — 100k concurrent WebSocket connections exceed one Node process's CPU/RAM for frame fan-out and TLS termination.
+   - *Fix*: Run a fleet of stateless WS edge gateway nodes behind a Layer-4/7 load balancer (e.g. NLB / Envoy), connected via **Redis Pub/Sub** or **NATS JetStream** so the simulator publishes once and every gateway fans out locally in parallel.
+2. **SQLite single-writer lock & synchronous replay queries** — SQLite handles one writer at a time and reading missed rows synchronously from disk on thousands of simultaneous reconnects blocks the event loop.
+   - *Fix*: Move persistent storage to **PostgreSQL** (with read replicas) and keep a hot ring buffer of the last ~500 balls per match in **Redis** so reconnect catch-up (`since=<seq>`) is served from memory in sub-millisecond time.
+3. **REST polling / auth lookups / rate-limiter memory** — Per-request DB lookups (`users`, `scoreboards`), in-memory `UserRateLimiter` maps, and unshared chat moderation queues fail across multiple instances.
+   - *Fix*: Cache computed scoreboard snapshots in Redis per ball, move sliding-window chat rate limits to Redis (`INCR`/`ZSET`), and offload AI commentary/moderation to a background worker queue.
 
 ## Architecture
 

@@ -115,4 +115,89 @@ describe("Phase 3: Realtime WebSocket hub", () => {
     expect(seqs).toEqual([emitted[2], emitted[3], emitted[4], live.event.seq]);
     expect(new Set(seqs).size).toBe(seqs.length); // Zero duplicates
   });
+
+  it("disconnects a live client, lets balls pass, reconnects with since=<last seq>, and receives every missed ball in order before live ones", async () => {
+    const config = loadConfig({
+      port: 0,
+      databasePath: ":memory:",
+      enableSimulator: false,
+      jwtSecret: "ws-disconnect-secret",
+    });
+    srv = await startServer(config);
+
+    // 1. Connect client and receive first 2 live balls
+    const ws1 = await openWs(`ws://127.0.0.1:${srv.port}/ws?matchId=demo`);
+    const firstSeqs: number[] = [];
+    const gotTwo = new Promise<void>((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error("Timed out waiting for initial balls")), 2000);
+      ws1.on("message", (raw) => {
+        const msg = JSON.parse(raw.toString());
+        if (msg.type === "ball") {
+          firstSeqs.push(msg.seq);
+          if (firstSeqs.length === 2) {
+            clearTimeout(t);
+            resolve();
+          }
+        }
+      });
+    });
+
+    const b1 = simulateNextBall(srv.db, "demo", { isLegal: true, batRuns: 1, extraRuns: 0, extraType: null, isWicket: false });
+    processSimulatedBallEffects({ db: srv.db, config, getHub: () => srv!.hub }, b1);
+    const b2 = simulateNextBall(srv.db, "demo", { isLegal: true, batRuns: 4, extraRuns: 0, extraType: null, isWicket: false });
+    processSimulatedBallEffects({ db: srv.db, config, getHub: () => srv!.hub }, b2);
+
+    await gotTwo;
+    const lastSeenSeq = firstSeqs[firstSeqs.length - 1];
+    expect(lastSeenSeq).toBe(b2.event.seq);
+
+    // 2. Disconnect client
+    await new Promise<void>((resolve) => {
+      ws1.once("close", () => resolve());
+      ws1.close();
+    });
+
+    // 3. Let 3 balls pass while client is disconnected
+    const m1 = simulateNextBall(srv.db, "demo", { isLegal: true, batRuns: 0, extraRuns: 0, extraType: null, isWicket: false });
+    processSimulatedBallEffects({ db: srv.db, config, getHub: () => srv!.hub }, m1);
+    const m2 = simulateNextBall(srv.db, "demo", { isLegal: true, batRuns: 6, extraRuns: 0, extraType: null, isWicket: false });
+    processSimulatedBallEffects({ db: srv.db, config, getHub: () => srv!.hub }, m2);
+    const m3 = simulateNextBall(srv.db, "demo", { isLegal: true, batRuns: 0, extraRuns: 0, extraType: null, isWicket: true, wicketType: "bowled" });
+    processSimulatedBallEffects({ db: srv.db, config, getHub: () => srv!.hub }, m3);
+
+    // 4. Reconnect with since=<lastSeenSeq> and also emit a live ball immediately
+    const ws2 = new WebSocket(`ws://127.0.0.1:${srv.port}/ws?matchId=demo&since=${lastSeenSeq}`);
+    const replayedAndLive: number[] = [];
+    const gotAll = new Promise<void>((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error(`Only received: ${replayedAndLive.join(",")}`)), 2500);
+      ws2.on("message", (raw) => {
+        const msg = JSON.parse(raw.toString());
+        if (msg.type === "ball") {
+          replayedAndLive.push(msg.seq);
+          if (replayedAndLive.length === 4) {
+            clearTimeout(t);
+            resolve();
+          }
+        }
+      });
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      ws2.once("open", () => resolve());
+      ws2.once("error", reject);
+    });
+
+    const liveNext = simulateNextBall(srv.db, "demo", { isLegal: true, batRuns: 2, extraRuns: 0, extraType: null, isWicket: false });
+    processSimulatedBallEffects({ db: srv.db, config, getHub: () => srv!.hub }, liveNext);
+
+    await gotAll;
+    ws2.close();
+
+    // Every missed ball arrives strictly in order BEFORE the live ball, with zero gaps or duplicates
+    expect(replayedAndLive).toEqual([m1.event.seq, m2.event.seq, m3.event.seq, liveNext.event.seq]);
+    for (let i = 1; i < replayedAndLive.length; i++) {
+      expect(replayedAndLive[i]).toBeGreaterThan(replayedAndLive[i - 1]);
+    }
+    expect(new Set(replayedAndLive).size).toBe(4);
+  });
 });

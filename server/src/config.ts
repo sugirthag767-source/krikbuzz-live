@@ -26,7 +26,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     ? ballIntervalMsRaw
     : 2500;
 
-  return {
+  const config: AppConfig = {
     port: Number(process.env.PORT ?? "3001"),
     nodeEnv,
     isProduction: nodeEnv === "production",
@@ -43,4 +43,13 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     enableSimulator: true,
     ...overrides,
   };
+
+  if (config.isProduction && !process.env.JWT_SECRET && !overrides.jwtSecret) {
+    console.warn("[config] WARNING: JWT_SECRET is not set in production; set a strong random secret.");
+  }
+  if (config.isProduction && !process.env.ADMIN_PASSWORD && !overrides.adminPassword) {
+    console.warn("[config] WARNING: ADMIN_PASSWORD is not set in production; set a strong admin password.");
+  }
+
+  return config;
 }

@@ -11,6 +11,7 @@
     "build:server": "tsc -p tsconfig.json",
     "build:client": "vite build --config client/vite.config.ts",
     "start": "node dist/server/index.js",
+    "loadtest": "node scripts/load-test.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },

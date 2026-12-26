@@ -144,6 +144,10 @@ export class MatchWebSocketHub {
     const group = this.matchClients.get(matchId);
     if (!group || group.size === 0) return;
 
+    // Attach emit timestamp and serialize ONCE outside the client loop (zero DB work here).
+    const payload = { ...event, emittedAt: Date.now() };
+    const json = JSON.stringify(payload);
+
     for (const entry of group) {
       if (entry.ws.readyState !== WebSocket.OPEN) continue;
 
@@ -158,7 +162,7 @@ export class MatchWebSocketHub {
         const oldest = entry.sentSeqs.values().next().value;
         if (oldest !== undefined) entry.sentSeqs.delete(oldest);
       }
-      this.sendJson(entry.ws, event);
+      entry.ws.send(json);
     }
   }
 
